@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>整理番号の登録｜エンターテイナー Reprise</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root {
+    --ink: #111111;
+    --sub: #6B6B73;
+    --mute: #A1A1AA;
+    --hint: #C4C4CC;
+    --field: #F2F2F5;
+    --line: #E7E7EC;
+    --paper: #FFFFFF;
+    --accent: #E2552F;
+    --yellow: #F4C542;
+    --ok-bg: #EAF8EF;  --ok: #127A3E;
+    --ng-bg: #FDECEC;  --ng: #B42318;
+    --tabbar: 64px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--paper); }
+  body {
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    font-size: 16px; line-height: 1.6;
+  }
+
+  /* ===== 読み込み画面（背景画像とデータがそろうまで） ===== */
+  .splash {
+    position: fixed; inset: 0; z-index: 100; background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    transition: opacity .5s ease;
+  }
+  .splash.hide { opacity: 0; pointer-events: none; }
+  .spinner {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 4px solid #E7E7EC; border-top-color: #111;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .splash-text { font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #A1A1AA; }
+
+  /* ===== ヒーロー（背景画像） ===== */
+  .hero {
+    position: relative; height: 40vh; min-height: 280px; max-height: 380px;
+    overflow: hidden; color: #fff;
+  }
+  .hero-bg {
+    position: absolute; inset: 0;
+    background: linear-gradient(155deg, #F4C542 0%, #E2552F 52%, #2A1B36 100%);
+    background-size: cover; background-position: center;
+    transform: scale(1.02);
+    transition: opacity .6s ease;
+  }
+  .hero-shade {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,.55) 100%);
+  }
+  .hero-top {
+    position: absolute; left: 20px; right: 20px; top: calc(16px + env(safe-area-inset-top));
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .chip {
+    font-size: 11px; font-weight: 800; letter-spacing: .14em;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(255,255,255,.92); color: var(--ink);
+  }
+  .chip.dark { background: rgba(17,17,17,.78); color: #fff; letter-spacing: .04em; }
+  .hero-text { position: absolute; left: 22px; right: 22px; bottom: 46px; }
+  .hero-artist { font-size: 13px; font-weight: 700; opacity: .92; }
+  .hero-title {
+    font-size: 34px; font-weight: 900; line-height: 1.12; letter-spacing: -.01em; margin: 4px 0 8px;
+    text-shadow: 0 2px 18px rgba(0,0,0,.25);
+  }
+  .hero-date { font-size: 13px; font-weight: 700; letter-spacing: .06em; opacity: .92; }
+
+  /* ===== 白いシート ===== */
+  .sheet {
+    position: relative; margin-top: -26px; background: var(--paper);
+    border-radius: 26px 26px 0 0;
+    padding: 28px 20px calc(var(--tabbar) + 40px + env(safe-area-inset-bottom));
+    min-height: 60vh;
+  }
+  section { display: none; animation: fade .25s ease; }
+  section.on { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  h2 { font-size: 26px; font-weight: 900; margin: 0; letter-spacing: -.01em; line-height: 1.3; }
+  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .count { font-size: 13px; font-weight: 800; background: var(--ink); color: #fff; padding: 4px 12px; border-radius: 999px; }
+  .lead { color: var(--sub); font-size: 14px; margin: 6px 0 22px; }
+
+  /* ===== 入力 ===== */
+  .field { margin-bottom: 18px; }
+  .field > label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 8px; }
+  .opt { color: var(--mute); font-weight: 700; margin-left: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 14px 16px; border-radius: 14px; border: 2px solid transparent;
+    background: var(--field); color: var(--ink); font-size: 16px; font-family: inherit;
+    -webkit-appearance: none; appearance: none; outline: none; transition: border-color .15s, background .15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--ink); background: #fff; }
+  input::placeholder, textarea::placeholder { color: var(--hint); }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 16px center; padding-right: 42px;
+  }
+  input.big {
+    font-size: 36px; font-weight: 900; letter-spacing: .14em; text-align: center; padding: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  input.big::placeholder { font-size: 22px; font-weight: 700; letter-spacing: .04em; color: var(--hint); }
+  .hint { font-size: 12px; color: var(--mute); margin-top: 6px; }
+  .reveal { overflow: hidden; max-height: 0; opacity: 0; margin: 0; transition: max-height .3s ease, opacity .3s ease, margin .3s ease; }
+  .reveal.open { max-height: 140px; opacity: 1; margin-bottom: 18px; }
+
+  /* ===== ボタン ===== */
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; height: 56px; margin-top: 8px; border-radius: 14px;
+    font-size: 17px; font-weight: 800; font-family: inherit; letter-spacing: .02em;
+    border: 2px solid var(--ink); cursor: pointer; transition: transform .08s, opacity .15s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.outline { background: #fff; color: var(--ink); }
+  .btn:disabled { opacity: .35; }
+
+  .msg { margin-top: 14px; padding: 14px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; display: none; white-space: pre-wrap; }
+  .msg.ok { display: block; background: var(--ok-bg); color: var(--ok); }
+  .msg.ng { display: block; background: var(--ng-bg); color: var(--ng); }
+
+  .info {
+    display: flex; gap: 12px; align-items: flex-start;
+    margin-top: 22px; padding: 16px; border-radius: 16px; background: #FFF6D6;
+    font-size: 13px; line-height: 1.7; color: #4A3B00;
+  }
+  .info svg { flex: none; margin-top: 2px; }
+
+  /* ===== チケットカード ===== */
+  .tk {
+    position: relative; display: flex; margin-top: 14px;
+    background: var(--yellow); border: 2px solid var(--ink); border-radius: 18px;
+  }
+  .tk-main { flex: 1; padding: 16px 18px 14px; min-width: 0; }
+  .tk-label { font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+  .tk-no { font-size: 44px; font-weight: 900; line-height: 1.05; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+  .tk-meta { font-size: 12px; font-weight: 600; margin-top: 4px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tk-stub {
+    width: 92px; flex: none; border-left: 2px dashed var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 6px; text-align: center;
+  }
+  .tk-stub svg { width: 26px; height: 26px; }
+  .tk-status { font-size: 11px; font-weight: 800; line-height: 1.35; }
+  .tk::before, .tk::after {
+    content: ""; position: absolute; right: 81px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--paper); border: 2px solid var(--ink);
+  }
+  .tk::before { top: -12px; clip-path: inset(50% 0 0 0); }
+  .tk::after { bottom: -12px; clip-path: inset(0 0 50% 0); }
+  .tk.lost { background: #E9E9EE; }
+  .tk.lost .tk-no { color: #55555C; }
+
+  .empty { text-align: center; padding: 26px 8px 8px; }
+  .empty svg { width: 120px; height: auto; }
+  .empty p { color: var(--sub); font-size: 14px; margin: 10px 0 18px; }
+
+  /* ===== 同意チェック ===== */
+  .check {
+    display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px;
+    background: var(--field); font-size: 13px; line-height: 1.7; margin: 4px 0 14px; cursor: pointer;
+  }
+  .check input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
+  .box { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ink); background: #fff; display: grid; place-items: center; margin-top: 1px; }
+  .box svg { opacity: 0; transition: opacity .12s; }
+  .check input:checked + .box { background: var(--ink); }
+  .check input:checked + .box svg { opacity: 1; }
+
+  /* ===== タブバー ===== */
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; background: rgba(255,255,255,.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar button {
+    flex: 1; height: var(--tabbar); border: none; background: none; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--mute); font-size: 11px; font-weight: 800; position: relative; cursor: pointer;
+  }
+  .tabbar button svg { width: 26px; height: 26px; }
+  .tabbar button.on { color: var(--accent); }
+  .badge {
+    position: absolute; top: 8px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center;
+    display: none;
+  }
+  .badge.show { display: block; }
+
+  /* ===== 写真 ===== */
+  .photo {
+    position: relative; display: block; border: 2px dashed #D4D4DA; border-radius: 16px;
+    background: var(--field); overflow: hidden; cursor: pointer;
+  }
+  .photo input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .photo-empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    min-height: 150px; color: var(--sub); font-size: 14px; font-weight: 700; text-align: center; padding: 16px;
+  }
+  .photo-empty small { font-size: 12px; font-weight: 600; color: var(--mute); }
+  .photo img { display: none; width: 100%; max-height: 280px; object-fit: contain; background: #111; }
+  .photo.has { border-style: solid; border-color: var(--ink); }
+  .photo.has img { display: block; }
+  .photo.has .photo-empty { display: none; }
+  .link { background: none; border: none; color: var(--accent); font-weight: 800; font-size: 13px; padding: 8px 0 0; font-family: inherit; cursor: pointer; }
+  .req { color: var(--accent); font-weight: 800; margin-left: 4px; }
+
+  /* ===== 年代チップ ===== */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button {
+    padding: 10px 14px; border-radius: 999px; border: 2px solid var(--line); background: #fff;
+    font-size: 14px; font-weight: 800; color: var(--ink); font-family: inherit; cursor: pointer;
+  }
+  .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  /* ===== 椅子席 ===== */
+  .field > label.check { display: flex; font-size: 13px; font-weight: 400; margin: 0; }
+  .check b { font-size: 15px; font-weight: 800; }
+  .seat-chip {
+    margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+    border-radius: 999px; border: 2px solid var(--ink); background: rgba(255,255,255,.55);
+    font-size: 12px; font-weight: 800; font-family: inherit; color: var(--ink); cursor: pointer;
+  }
+  .seat-chip.on { background: var(--ink); color: #fff; }
+  .seat-chip svg { width: 16px; height: 16px; }
+  .seat-chip:disabled { opacity: .5; }
+  .seat-chip.fixed { cursor: default; opacity: 1; background: var(--accent); border-color: var(--accent); color: #fff; font-size: 14px; padding: 7px 14px; }
+  .seat-left { font-weight: 800; color: var(--accent); }
+  .check.off { opacity: .45; pointer-events: none; }
+
+  .talk {
+    margin-top: 28px; padding: 18px; border-radius: 18px; border: 2px solid var(--ink); background: #fff;
+  }
+  .talk h4 { margin: 0 0 4px; font-size: 16px; font-weight: 900; }
+  .talk p { margin: 0 0 12px; font-size: 13px; color: var(--sub); }
+  .btn.line { background: #06C755; border-color: #06C755; color: #fff; height: 50px; font-size: 15px; }
+  .assist {
+    display: flex; gap: 14px; align-items: center; margin: 0 0 24px; padding: 16px;
+    border-radius: 18px; background: #E9F9EF; border: 2px solid #06C755;
+  }
+  .assist-text { flex: 1; font-size: 15px; font-weight: 800; line-height: 1.5; color: #0B5B2C; }
+  .assist-text small { display: block; font-size: 13px; font-weight: 600; color: #2F6B45; margin-top: 2px; }
+  .assist .btn.line { width: auto; flex: none; height: 48px; padding: 0 16px; margin: 0; font-size: 15px; }
+  .seat-note {
+    margin-bottom: 10px; padding: 12px 14px; border-radius: 12px; background: #FFF6D6;
+    font-size: 13px; line-height: 1.7; color: #4A3B00;
+  }
+  .seat-note b { font-weight: 800; }
+  /* ===== フォームのまとまり ===== */
+  .group {
+    margin-top: 26px; padding: 22px 18px 6px; border-radius: 20px;
+    background: #fff; border: 2px solid var(--line);
+  }
+  .group + .group { margin-top: 22px; }
+  .group.survey { background: #FAFAFC; }
+  .group-head { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; }
+  .group-no {
+    flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff;
+    display: grid; place-items: center; font-size: 15px; font-weight: 900;
+  }
+  .group-title { font-size: 19px; font-weight: 900; line-height: 1.3; }
+  .group-sub { font-size: 12px; color: var(--mute); font-weight: 600; }
+  .group .field { margin-bottom: 30px; }
+  .group .field:last-child { margin-bottom: 20px; }
+  .group .field > label { font-size: 14px; line-height: 1.6; }
+  .group .reveal.open { margin-bottom: 30px; }
+  .survey-note {
+    margin: -6px 0 26px; padding: 12px 14px; border-radius: 12px; background: #EEF0F5;
+    font-size: 12px; line-height: 1.75; color: #4B4B55;
+  }
+  .survey-note b { font-weight: 800; color: var(--ink); }
+  #btnTicket { margin-top: 26px; }
+  .comp-line { font-size: 12px; font-weight: 800; margin-top: 6px; }
+
+  /* ===== 下から出るシート ===== */
+  .modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; }
+  .modal[hidden] { display: none; }
+  .modal-bg { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .modal-sheet {
+    position: relative; width: 100%; background: #fff; border-radius: 24px 24px 0 0;
+    padding: 26px 20px calc(24px + env(safe-area-inset-bottom)); animation: up .25s ease;
+  }
+  .modal-sheet h3 { font-size: 22px; font-weight: 900; margin: 0; }
+  @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .loading { text-align: center; color: var(--mute); padding: 40px 0; font-size: 14px; font-weight: 700; }
+  .ver { text-align: center; color: #C8C8CE; font-size: 11px; margin-top: 36px; }
+</style>
+</head>
+<body>
+  <div class="splash" id="splash"><div class="spinner"></div><div class="splash-text">LOADING</div></div>
+
+  <!-- ヒーロー -->
+  <div class="hero">
+    <div class="hero-bg" id="heroBg"></div>
+    <div class="hero-shade"></div>
+    <div class="hero-top">
+      <span class="chip">TICKET</span>
+      <span class="chip dark" id="countdown"></span>
+    </div>
+    <div class="hero-text">
+      <div class="hero-artist">長利和季 仙台PIT ワンマンライブ</div>
+      <div class="hero-title">エンターテイナー<br>Reprise</div>
+      <div class="hero-date">2027.6.12 SAT ／ 仙台PIT</div>
+    </div>
+  </div>
+
+  <main class="sheet">
+    <div class="loading" id="loading">読み込み中…</div>
+
+    <!-- 登録する -->
+    <section id="tab-ticket">
+      <h2>整理番号を登録</h2>
+      <p class="lead">チケットに書かれている番号を、1枚ずつ登録してください。</p>
+
+      <div class="assist talk-only" id="assistBox" hidden>
+        <div class="assist-text">スマホでの入力がむずかしい方へ<small>トークで送っていただければ、スタッフが代わりに登録します。</small></div>
+        <button type="button" class="btn line" id="assistBtn">トークで送る</button>
+      </div>
+
+      <!-- ===== チケット情報 ===== -->
+      <div class="group">
+        <div class="group-head">
+          <span class="group-no">1</span>
+          <div><div class="group-title">チケット情報</div><div class="group-sub">ご入場に使う大切な情報です</div></div>
+        </div>
+
+        <div class="field">
+          <label for="ticketNo">整理番号<span class="req">必須</span></label>
+          <input id="ticketNo" class="big" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="例：0001" autocomplete="off">
+          <div class="hint">チケットに書かれている番号（1〜1451）</div>
+        </div>
+
+        <div class="field">
+          <label for="photoInput">チケットの写真<span class="req" id="photoReq">必須</span></label>
+          <label class="photo" id="photoBox">
+            <input type="file" id="photoInput" accept="image/*">
+            <div class="photo-empty">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              タップして撮影・選択
+              <small>整理番号がはっきり写るように撮ってください</small>
+            </div>
+            <img id="photoPreview" alt="チケットの写真">
+          </label>
+          <button type="button" class="link" id="photoClear" hidden>写真を選び直す</button>
+        </div>
+
+        <div class="field">
+          <label for="name">お名前<span class="req">必須</span><span class="opt">ニックネーム可</span></label>
+          <input id="name" maxlength="30" autocomplete="name" placeholder="例：ながり">
+          <div class="hint">チケットを紛失したとき、当日受付でご本人の確認に使います</div>
+        </div>
+
+        <div class="field" id="seatField">
+          <label for="seatCheck">優先席（椅子席）<span class="opt">必要な方のみ</span></label>
+          <div class="seat-note"><b>この公演はスタンディング（立ち見）です。</b>優先席は、ご高齢の方、妊娠中の方、体調などの理由で、<b>立ったままのご観覧がむずかしい方のための席</b>です。席数に限りがあるため、立ってご覧いただける方はお申し込みをお控えください。</div>
+          <label class="check" id="seatBox">
+            <input type="checkbox" id="seatCheck">
+            <span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 10 18 20 6"/></svg></span>
+            <span><b>立ったままの観覧がむずかしいため、優先席を申し込む</b><br>理由をお聞きすることはありません。</span>
+          </label>
+          <div class="hint"><span class="seat-left" id="seatLeft"></span>チケット1枚（1名）ごとのお申し込みです。席番号は公演前に「マイチケット」でお知らせします。</div>
+        </div>
+
+        <div class="field reveal" id="compField">
+          <label for="companion">付き添いの方の整理番号<span class="opt">いる場合のみ・1名まで</span></label>
+          <input id="companion" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="例：0013" autocomplete="off">
+          <div class="hint">付き添いの方も、おとなりの椅子席をご用意します。</div>
+        </div>
+      </div>
+
+      <!-- ===== アンケート ===== -->
+      <div class="group survey">
+        <div class="group-head">
+          <span class="group-no">2</span>
+          <div><div class="group-title">アンケート<span class="opt">すべて任意</span></div><div class="group-sub">答えたいものだけで大丈夫です</div></div>
+        </div>
+        <div class="survey-note">いただいた回答は、今後の運営の参考にさせていただきます。また、<b>個人が特定されない形で集計した全体の情報</b>を、協賛企業やメディアに提供させていただく場合があります。</div>
+
+        <div class="field">
+          <label>年代</label>
+          <div class="chips" id="ageChips"></div>
+        </div>
+
+        <div class="field">
+          <label for="pref">お住まいの都道府県</label>
+          <select id="pref"><option value="">選ばない</option></select>
+        </div>
+
+        <div class="field reveal" id="cityField">
+          <label for="city">市区町村</label>
+          <select id="city"></select>
+        </div>
+
+        <div class="field">
+          <label>2026年6月20日の長利和季ワンマンライブ（仙台PIT）にご来場されましたか？</label>
+          <div class="chips" id="prevChips"></div>
+        </div>
+
+        <div class="field">
+          <label>長利和季を知ったきっかけは？<span class="opt">いちばん最初のもの</span></label>
+          <div class="chips" id="srcChips"></div>
+        </div>
+      </div>
+
+      <button type="button" class="btn primary" id="btnTicket">登録する</button>
+      <div class="msg" id="msgTicket"></div>
+
+      <div class="info">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A3B00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="7.5" x2="12" y2="7.5"/></svg>
+        <div>登録しておくと、チケットを紛失・破損したときも当日受付でご入場いただけます。</div>
+      </div>
+    </section>
+
+    <!-- 登録した番号 -->
+    <section id="tab-mine">
+      <div class="head-row">
+        <h2>あなたの整理番号</h2>
+        <span class="count" id="count">0枚</span>
+      </div>
+      <div id="myList"></div>
+      <button type="button" class="btn outline" id="goRegister" style="margin-top:20px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        別のチケットを登録する
+      </button>
+      <div class="info">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A3B00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="7.5" x2="12" y2="7.5"/></svg>
+        <div>チケットを紛失・破損した方は、当日受付でこの画面をお見せください。</div>
+      </div>
+    </section>
+
+    <!-- 紛失・破損 -->
+    <section id="tab-lost">
+      <h2>紛失・破損のご連絡</h2>
+      <p class="lead">登録した番号のチケットを、なくしたり破れたりしたときはこちらから。</p>
+
+      <div class="field">
+        <label for="lostNo">整理番号</label>
+        <select id="lostNo"></select>
+        <div class="hint">このLINEで登録した番号だけが出てきます</div>
+      </div>
+
+      <div class="field">
+        <label for="lostKind">内容</label>
+        <select id="lostKind"><option>紛失</option><option>破損</option></select>
+      </div>
+
+      <div class="field">
+        <label for="lostText">くわしい状況<span class="opt">任意</span></label>
+        <textarea id="lostText" rows="3" maxlength="300" placeholder="例：会場に向かう途中でなくしました"></textarea>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" id="lostAgree">
+        <span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 10 18 20 6"/></svg></span>
+        <span>ご連絡いただいた番号の元のチケットは無効になります。当日は受付で「マイチケット」の画面をお見せください。</span>
+      </label>
+
+      <button type="button" class="btn primary" id="btnLost" disabled>連絡する</button>
+      <div class="msg" id="msgLost"></div>
+    </section>
+
+    <div class="talk talk-only" id="talkCard" hidden>
+      <h4>困ったときは</h4>
+      <p>登録や優先席のこと、チケットの紛失など、公式LINEのトークでスタッフがお答えします。</p>
+      <button type="button" class="btn outline" id="friendBtn" style="height:50px;font-size:15px;">公式LINEを友だち追加する（最新情報が届きます）</button>
+      <button type="button" class="btn line" id="talkBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.9-3.5 8.1-6C21.3 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg>
+        トークで相談する
+      </button>
+    </div>
+
+    <p class="ver">ver.15</p>
+  </main>
+
+  <!-- 優先席の申込シート（マイチケットから） -->
+  <div class="modal" id="seatModal" hidden>
+    <div class="modal-bg" id="seatModalBg"></div>
+    <div class="modal-sheet">
+      <h3>優先席を申し込む</h3>
+      <p class="lead" id="seatModalLead"></p>
+      <div class="field">
+        <label for="mComp">付き添いの方の整理番号<span class="opt">いる場合のみ・1名まで</span></label>
+        <input id="mComp" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="例：0013" autocomplete="off">
+      </div>
+      <button type="button" class="btn primary" id="mOk">申し込む</button>
+      <button type="button" class="btn outline" id="mCancel">やめる</button>
+      <div class="msg" id="msgModal"></div>
+    </div>
+  </div>
+
+  <!-- 友だち追加のおすすめ（公式の友だち追加画面が使えないときの代わり） -->
+  <div class="modal" id="friendModal" hidden>
+    <div class="modal-bg" id="friendModalBg"></div>
+    <div class="modal-sheet">
+      <h3>公式LINEを友だち追加しませんか？</h3>
+      <p class="lead">ライブの最新情報や、当日のご案内をお届けします。すでに友だちの方は、このまま閉じてください。</p>
+      <button type="button" class="btn line" id="fOk">友だち追加する</button>
+      <button type="button" class="btn outline" id="fLater">閉じる</button>
+    </div>
+  </div>
+
+  <!-- タブバー -->
+  <nav class="tabbar">
+    <button type="button" data-tab="ticket">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      登録する
+    </button>
+    <button type="button" data-tab="mine">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><line x1="15" y1="6.5" x2="15" y2="17.5" stroke-dasharray="2 2.2"/></svg>
+      マイチケット
+      <span class="badge" id="tabBadge"></span>
+    </button>
+    <button type="button" data-tab="lost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9.5" x2="12" y2="13.5"/><line x1="12" y1="17" x2="12" y2="17"/></svg>
+      紛失・破損
+    </button>
+  </nav>
+
+<script>
+  // ===================== 設定（ここだけ書き換える） =====================
+  const LIFF_ID = '2012898834-ewWngzNE';  // LINEミニアプリのLIFF ID
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycby-VS4aVGYB-4MYAWVAk9RHE1J6VEFdYkH00q1hN0ht9c3yEV73zVuroTALcB7JiZVh/exec';  // GASのウェブアプリURL
+  const LIVE_DATE = new Date(2027, 5, 12);  // 公演日（月は0始まりなので6月＝5）
+
+  // ===================== ここから下は触らなくてOK =====================
+  const PREFS = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県',
+    '埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県',
+    '静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県',
+    '岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県',
+    '大分県','宮崎県','鹿児島県','沖縄県'];
+  const MIYAGI = {
+    '仙台市': ['仙台市青葉区','仙台市宮城野区','仙台市若林区','仙台市太白区','仙台市泉区'],
+    '市': ['石巻市','塩竈市','気仙沼市','白石市','名取市','角田市','多賀城市','岩沼市','登米市','栗原市','東松島市','大崎市','富谷市'],
+    '町・村': ['蔵王町','七ヶ宿町','大河原町','村田町','柴田町','川崎町','丸森町','亘理町','山元町','松島町','七ヶ浜町',
+      '利府町','大和町','大郷町','大衡村','色麻町','加美町','涌谷町','美里町','女川町','南三陸町']
+  };
+
+  const AGES = ['10代', '20代', '30代', '40代', '50代', '60代', '70代以上'];
+  const PREVS = ['はい', 'いいえ'];
+  const SOURCES = ['長利和季本人から', '家族・友人・知人から', 'サポートメンバー・共演者から', 'ライブ・イベントで見て',
+    '長利和季のスタジオで', 'Instagram', 'X（旧Twitter）', 'TikTok', 'YouTube', 'ラジオ・新聞・テレビ', 'チラシ・ポスター', 'その他'];
+  const picked = { age: '', prev: '', src: '' };  // アンケートで選んだもの（もう一度押すと外れる）
+  let photoData = '';        // 送る写真（縮小済み）
+  let photoRequired = true;  // 「設定」シートで変えられる
+  let seatOpen = true;       // 「設定」シートの「優先席の受付」
+  let seatRemaining = -1;    // 残り席数（-1 は上限なし）
+  let oaId = '';             // 公式LINEのID（「設定」シート）
+  const TALK_REGISTER = '【整理番号の登録】\nお名前：\n整理番号：\n年代：\n優先席（立ったままの観覧がむずかしい方のみ）：必要／不要\n付き添いの方の整理番号（優先席の方でいる場合）：\n\n※チケットの写真もこのトークに送ってください';
+  const TALK_HELP = '【整理番号について】\n整理番号：\nご用件：';
+  const ICON_CHAIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8.5h10"/><path d="M5.5 11.5h13v3.5h-13z"/><line x1="7" y1="15" x2="6" y2="21"/><line x1="17" y1="15" x2="18" y2="21"/></svg>';
+
+  const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="7.5 12.5 10.5 15.5 16.5 9"/></svg>';
+  const ICON_LOST = '<svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="7.5" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12" y2="16.5"/></svg>';
+  const EMPTY_ART = '<svg viewBox="0 0 160 96" fill="none"><rect x="8" y="14" width="144" height="68" rx="14" fill="#F4C542" stroke="#111" stroke-width="3"/><line x1="112" y1="16" x2="112" y2="80" stroke="#111" stroke-width="3" stroke-dasharray="5 5"/><rect x="24" y="30" width="56" height="10" rx="3" fill="#111"/><rect x="24" y="48" width="70" height="18" rx="4" fill="#E2552F" stroke="#111" stroke-width="3"/><circle cx="132" cy="48" r="9" fill="#fff" stroke="#111" stroke-width="3"/></svg>';
+
+  let myTickets = [];
+  const $ = (id) => document.getElementById(id);
+
+  function showMsg(id, ok, text) { const el = $(id); el.className = 'msg ' + (ok ? 'ok' : 'ng'); el.textContent = text; }
+  function clearMsg(id) { const el = $(id); el.className = 'msg'; el.textContent = ''; }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + name));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // 公演までの日数
+  function renderCountdown() {
+    const t = new Date(); const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    const d = Math.round((LIVE_DATE - today) / 86400000);
+    $('countdown').textContent = d > 0 ? 'あと' + d + '日' : (d === 0 ? 'TODAY' : 'THANK YOU');
+  }
+
+  // 背景画像（「設定」シートのURL）。読み込めなければ色の背景のまま
+  // 背景画像：先に読み込んでから表示する。URLはスマホに覚えておき、次回はすぐ読み始める
+  let currentBg = '';
+  let bgReady = Promise.resolve();
+  function setBg(url) {
+    currentBg = url;
+    $('heroBg').style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+  }
+  function preload(url, ms) {
+    return new Promise(resolve => {
+      let done = false;
+      const fin = (ok) => { if (!done) { done = true; resolve(ok); } };
+      const img = new Image();
+      img.onload = () => fin(true);
+      img.onerror = () => fin(false);
+      setTimeout(() => fin(false), ms);
+      img.src = url;
+    });
+  }
+  async function applyBackground(url) {
+    try { if (url) localStorage.setItem('seiriban_bg', url); else localStorage.removeItem('seiriban_bg'); } catch (e) {}
+    if (!url || url === currentBg) return;
+    if (await preload(url, 6000)) setBg(url);
+  }
+  function hideSplash() { $('splash').classList.add('hide'); }
+
+  // 都道府県・市区町村
+  function setupPlaces() {
+    const pref = $('pref');
+    PREFS.forEach(p => { const o = document.createElement('option'); o.textContent = p; pref.appendChild(o); });
+    const city = $('city');
+    const none = document.createElement('option'); none.value = ''; none.textContent = '選ばない'; city.appendChild(none);
+    Object.keys(MIYAGI).forEach(group => {
+      const g = document.createElement('optgroup'); g.label = group;
+      MIYAGI[group].forEach(c => { const o = document.createElement('option'); o.textContent = c; g.appendChild(o); });
+      city.appendChild(g);
+    });
+    pref.addEventListener('change', () => {
+      const open = pref.value === '宮城県';
+      $('cityField').classList.toggle('open', open);
+      if (!open) city.value = '';
+    });
+  }
+
+  // 年代チップ
+  function setupSeat() {
+    $('seatCheck').addEventListener('change', () => {
+      if ($('seatCheck').checked && !confirm('この公演はスタンディングです。\n優先席は、立ったままのご観覧がむずかしい方のための席です。\n\n優先席を申し込みますか？')) {
+        $('seatCheck').checked = false;
+      }
+      const on = $('seatCheck').checked;
+      $('compField').classList.toggle('open', on);
+      if (!on) $('companion').value = '';
+    });
+    $('mCancel').addEventListener('click', closeSeatModal);
+    $('seatModalBg').addEventListener('click', closeSeatModal);
+    $('mOk').addEventListener('click', submitSeatModal);
+    $('assistBtn').addEventListener('click', () => openTalk(TALK_REGISTER));
+    $('talkBtn').addEventListener('click', () => openTalk(TALK_HELP));
+    $('friendBtn').addEventListener('click', openFriendPage);
+    $('fOk').addEventListener('click', () => { $('friendModal').hidden = true; openFriendPage(); });
+    $('fLater').addEventListener('click', () => { $('friendModal').hidden = true; });
+    $('friendModalBg').addEventListener('click', () => { $('friendModal').hidden = true; });
+  }
+  let modalTicket = null;
+  function openSeatModal(t) {
+    modalTicket = t;
+    $('seatModalLead').textContent = 'No.' + t.label + ' で申し込みます。この公演はスタンディングです。優先席は、ご高齢の方、妊娠中の方、体調などの理由で、立ったままのご観覧がむずかしい方のための席です。席数に限りがあるため、立ってご覧いただける方はお申し込みをお控えください。';
+    $('mComp').value = '';
+    clearMsg('msgModal');
+    $('seatModal').hidden = false;
+  }
+  function closeSeatModal() { $('seatModal').hidden = true; modalTicket = null; }
+  async function submitSeatModal() {
+    if (!modalTicket) return;
+    const btn = $('mOk');
+    btn.disabled = true; btn.textContent = '送信中…';
+    const r = await api('setSeat', { ticket: modalTicket.no, seat: true, companion: $('mComp').value.trim() });
+    btn.disabled = false; btn.textContent = '申し込む';
+    if (r.ok) { closeSeatModal(); await loadMine(); }
+    else showMsg('msgModal', false, r.error || '申し込めませんでした。');
+  }
+
+  // 公式LINEのトーク画面を、メッセージ入力済みで開く
+  function openTalk(text) {
+    if (!oaId) return;
+    const url = 'https://line.me/R/oaMessage/' + encodeURIComponent(oaId) + '/?' + encodeURIComponent(text);
+    try {
+      if (liff.isInClient()) { liff.openWindow({ url: url, external: false }); return; }
+    } catch (e) {}
+    location.href = url;
+  }
+
+  // 公式LINEの友だち追加ページを開く
+  function openFriendPage() {
+    if (!oaId) return;
+    const url = 'https://line.me/R/ti/p/' + encodeURIComponent(oaId);
+    try { if (liff.isInClient()) { liff.openWindow({ url: url, external: false }); return; } } catch (e) {}
+    location.href = url;
+  }
+
+  // 登録が終わったら、友だち追加をおすすめする
+  //  ① 公式LINEがミニアプリに「リンク」されていれば、LINE公式の友だち追加画面を出す
+  //     （すでに友だちなら、何も出ずに自動で閉じる）
+  //  ② リンクされていなければ、この端末で1回だけ、自前の案内を出す
+  async function suggestFriend() {
+    try {
+      if (liff.isInClient() && typeof liff.requestFriendship === 'function') {
+        await liff.requestFriendship();
+        return;
+      }
+    } catch (e) { /* リンクされていないなど → ②へ */ }
+    if (!oaId) return;
+    try { if (localStorage.getItem('seiriban_friend_asked')) return; localStorage.setItem('seiriban_friend_asked', '1'); } catch (e) {}
+    $('friendModal').hidden = false;
+  }
+
+  // 選択式のボタン（もう一度押すと選択が外れる）
+  function setupChips(boxId, key, options) {
+    const box = $(boxId);
+    options.forEach(v => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = v; b.dataset.v = v;
+      b.addEventListener('click', () => {
+        picked[key] = (picked[key] === v) ? '' : v;
+        box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === picked[key]));
+      });
+      box.appendChild(b);
+    });
+  }
+  function clearChips() {
+    Object.keys(picked).forEach(k => { picked[k] = ''; });
+    document.querySelectorAll('.chips button').forEach(x => x.classList.remove('on'));
+  }
+
+  // 写真：選んだら縮小して（長い辺1400px・JPEG）プレビュー
+  async function compressImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url;
+      });
+      const max = 1400;
+      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      return c.toDataURL('image/jpeg', 0.72);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  function setupPhoto() {
+    $('photoInput').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      clearMsg('msgTicket');
+      try {
+        photoData = await compressImage(f);
+        $('photoPreview').src = photoData;
+        $('photoBox').classList.add('has');
+        $('photoClear').hidden = false;
+      } catch (err) {
+        clearPhoto();
+      $('seatCheck').checked = false;
+      $('companion').value = '';
+      $('compField').classList.remove('open');
+        showMsg('msgTicket', false, 'この写真は読み込めませんでした。別の写真を選んでください。');
+      }
+    });
+    $('photoClear').addEventListener('click', () => { clearPhoto(); $('photoInput').click(); });
+  }
+  function clearPhoto() {
+    photoData = '';
+    $('photoInput').value = '';
+    $('photoPreview').removeAttribute('src');
+    $('photoBox').classList.remove('has');
+    $('photoClear').hidden = true;
+  }
+  function applyConfig(cfg) {
+    if (!cfg) return;
+    bgReady = applyBackground(cfg.bg);
+    photoRequired = cfg.photoRequired !== false;
+    const req = $('photoReq');
+    req.textContent = photoRequired ? '必須' : '任意';
+    req.className = photoRequired ? 'req' : 'opt';
+    oaId = cfg.oaId || '';
+    document.querySelectorAll('.talk-only').forEach(el => { el.hidden = !oaId; });
+    seatOpen = cfg.seatOpen !== false;
+    seatRemaining = (typeof cfg.seatRemaining === 'number') ? cfg.seatRemaining : -1;
+    $('seatField').style.display = seatOpen ? '' : 'none';
+    const full = seatRemaining === 0;
+    $('seatBox').classList.toggle('off', full);
+    $('seatLeft').textContent = full ? '優先席の受付は終了しました。' : '';
+    if (!seatOpen || full) $('seatCheck').checked = false;
+  }
+
+  // GASに送る（IDトークンをつけて送り、本人確認はGAS側で行う）
+  // どんなエラーが起きても、必ず画面にメッセージを返す（固まらないように）
+  async function api(action, data) {
+    try {
+      return await apiInner(action, data);
+    } catch (e) {
+      return { ok: false, error: '【エラー】' + ((e && e.message) ? e.message : String(e)) };
+    }
+  }
+
+  async function apiInner(action, data) {
+    if (!GAS_URL) return { ok: false, error: '【設定】index.html の GAS_URL が空です。' };
+    const idToken = liff.getIDToken();
+    if (!idToken) {
+      if (!liff.isInClient()) {
+        liff.login({ redirectUri: location.href });
+        return { ok: false, error: 'ログインしています…' };
+      }
+      return { ok: false, error: '【設定】LINEのIDトークンが取れませんでした。チャネルの権限に openid が入っているか確認してください。' };
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 30000);
+    let res;
+    try {
+      res = await fetch(GAS_URL, {
+        method: 'POST',
+        body: JSON.stringify(Object.assign({ action: action, idToken: idToken }, data || {})),
+        signal: ctrl.signal
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      if (e.name === 'AbortError') {
+        return { ok: false, error: '30秒たっても返事がありませんでした。少し待ってから、もう一度お試しください。' };
+      }
+      return { ok: false, error: '通信できませんでした。電波の良いところで、もう一度お試しください。' };
+    }
+    clearTimeout(timer);
+    const text = await res.text();
+    try { return JSON.parse(text); }
+    catch (e) { return { ok: false, error: '【設定】GASから想定外の返事が来ました（' + res.status + '）。' }; }
+  }
+
+  function renderMine() {
+    const box = $('myList');
+    box.innerHTML = '';
+    $('count').textContent = myTickets.length + '枚';
+    const badge = $('tabBadge');
+    badge.textContent = myTickets.length;
+    badge.classList.toggle('show', myTickets.length > 0);
+
+    if (myTickets.length === 0) {
+      const d = document.createElement('div');
+      d.className = 'empty';
+      d.innerHTML = EMPTY_ART + '<p>まだ登録された整理番号はありません。</p>';
+      box.appendChild(d);
+    }
+    myTickets.forEach(t => {
+      const lost = t.status !== '有効';
+      const card = document.createElement('div');
+      card.className = 'tk' + (lost ? ' lost' : '');
+
+      const main = document.createElement('div'); main.className = 'tk-main';
+      const label = document.createElement('div'); label.className = 'tk-label'; label.textContent = 'NO.';
+      const no = document.createElement('div'); no.className = 'tk-no'; no.textContent = t.label;
+      const meta = document.createElement('div'); meta.className = 'tk-meta'; meta.textContent = t.name + '　' + t.at + ' 登録';
+      main.appendChild(label); main.appendChild(no); main.appendChild(meta);
+      if (t.companionOf) {
+        // 誰かの付き添いとして優先席がある
+        const chip = document.createElement('span');
+        chip.className = 'seat-chip ' + (t.companionSeatNo ? 'fixed' : 'on');
+        chip.innerHTML = ICON_CHAIR + '<span></span>';
+        chip.lastChild.textContent = t.companionSeatNo ? '優先席 ' + t.companionSeatNo : '優先席（付き添い）';
+        main.appendChild(chip);
+        const c = document.createElement('div'); c.className = 'comp-line';
+        c.textContent = 'No.' + t.companionOf + ' の付き添い';
+        main.appendChild(c);
+      } else if (t.seat && t.seatNo) {
+        // 席番号が出ていたら表示だけ（取り消しはトークで）
+        const chip = document.createElement('span');
+        chip.className = 'seat-chip fixed';
+        chip.innerHTML = ICON_CHAIR + '<span></span>';
+        chip.lastChild.textContent = '優先席 ' + t.seatNo;
+        main.appendChild(chip);
+        if (t.companion) { const c = document.createElement('div'); c.className = 'comp-line'; c.textContent = '付き添い No.' + t.companion; main.appendChild(c); }
+      } else if (t.seat || (seatOpen && seatRemaining !== 0)) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'seat-chip' + (t.seat ? ' on' : '');
+        chip.innerHTML = ICON_CHAIR + '<span>' + (t.seat ? '優先席を申込中' : '優先席を申し込む') + '</span>';
+        chip.addEventListener('click', () => toggleSeat(t, chip));
+        main.appendChild(chip);
+        if (t.seat && t.companion) { const c = document.createElement('div'); c.className = 'comp-line'; c.textContent = '付き添い No.' + t.companion; main.appendChild(c); }
+      }
+
+      const stub = document.createElement('div'); stub.className = 'tk-stub';
+      stub.innerHTML = lost ? ICON_LOST : ICON_OK;
+      const st = document.createElement('div'); st.className = 'tk-status';
+      st.textContent = lost ? '紛失・破損\n連絡済み' : '登録済み';
+      st.style.whiteSpace = 'pre-line';
+      stub.appendChild(st);
+
+      card.appendChild(main); card.appendChild(stub);
+      box.appendChild(card);
+    });
+
+    // 紛失・破損の選択肢（有効な番号だけ）
+    const sel = $('lostNo');
+    sel.innerHTML = '';
+    const valid = myTickets.filter(t => t.status === '有効');
+    if (valid.length === 0) {
+      const o = document.createElement('option'); o.value = ''; o.textContent = '登録済みの番号がありません';
+      sel.appendChild(o);
+    }
+    valid.forEach(t => {
+      const o = document.createElement('option'); o.value = t.no; o.textContent = t.label;
+      sel.appendChild(o);
+    });
+    updateLostButton();
+  }
+
+  // マイチケットから椅子席の希望を切り替える
+  async function toggleSeat(t, chip) {
+    const want = !t.seat;
+    if (want) return openSeatModal(t);
+    if (!confirm('No.' + t.label + ' の優先席のお申し込みを取り消しますか？')) return;
+    chip.disabled = true;
+    const r = await api('setSeat', { ticket: t.no, seat: want });
+    if (r.ok) {
+      await loadMine();  // 残り席数も更新
+    } else {
+      chip.disabled = false;
+      alert(r.error || '変更できませんでした。');
+    }
+  }
+
+  function updateLostButton() {
+    $('btnLost').disabled = !($('lostAgree').checked && $('lostNo').value);
+  }
+
+  async function loadMine() {
+    const r = await api('getMyTickets');
+    if (r.ok) {
+      myTickets = r.tickets || [];
+      renderMine();
+      applyConfig(r.config);
+    } else {
+      $('myList').innerHTML = '';
+      const d = document.createElement('div'); d.className = 'msg ng'; d.textContent = r.error || '読み込めませんでした。';
+      $('myList').appendChild(d);
+    }
+    return r;
+  }
+
+  // 登録する
+  $('btnTicket').addEventListener('click', async () => {
+    clearMsg('msgTicket');
+    const no = $('ticketNo').value.trim();
+    const name = $('name').value.trim();
+    if (!no) return showMsg('msgTicket', false, '整理番号を入力してください。');
+    if (photoRequired && !photoData) return showMsg('msgTicket', false, 'チケットの写真を添付してください。');
+    if (!name) return showMsg('msgTicket', false, 'お名前を入力してください。');
+    const btn = $('btnTicket');
+    btn.disabled = true; btn.textContent = photoData ? '写真を送っています…' : '登録中…';
+    const r = await api('submitTicket', {
+      ticket: no, name: name, age: picked.age, pref: $('pref').value, city: $('city').value, photo: photoData,
+      prev: picked.prev, src: picked.src,
+      seat: $('seatCheck').checked, companion: $('companion').value.trim()
+    });
+    btn.disabled = false; btn.textContent = '登録する';
+    if (r.ok) {
+      let m = '整理番号 ' + r.label + ' を登録しました！\n「マイチケット」でいつでも確認できます。';
+      if (r.seat) m += '\n優先席のお申し込みも受け付けました' + (r.companion ? '（付き添い No.' + r.companion + '）' : '') + '。席番号は公演前にお知らせします。';
+      if (r.companionOf) m += '\nこの番号は No.' + r.companionOf + ' の付き添いとして、優先席をご用意しています。';
+      if (r.seatFull) m += '\n※優先席は満席のため、お申し込みできませんでした。申し訳ありません。';
+      showMsg('msgTicket', !r.seatFull, m);
+      $('ticketNo').value = '';
+      clearPhoto();
+      try { localStorage.setItem('seiriban_name', name); } catch (e) {}
+      clearChips(); $('pref').value = ''; $('city').value = ''; $('cityField').classList.remove('open');
+      setTimeout(suggestFriend, 600);
+      loadMine();
+    } else {
+      showMsg('msgTicket', false, r.error || '登録できませんでした。');
+    }
+  });
+
+  $('goRegister').addEventListener('click', () => switchTab('ticket'));
+
+  // 紛失・破損を連絡する
+  $('lostAgree').addEventListener('change', updateLostButton);
+  $('lostNo').addEventListener('change', updateLostButton);
+  $('btnLost').addEventListener('click', async () => {
+    clearMsg('msgLost');
+    const btn = $('btnLost');
+    btn.disabled = true; btn.textContent = '送信中…';
+    const r = await api('submitLost', { ticket: $('lostNo').value, kind: $('lostKind').value, text: $('lostText').value });
+    btn.textContent = '連絡する';
+    if (r.ok) {
+      showMsg('msgLost', true, '整理番号 ' + r.label + ' の' + $('lostKind').value + 'のご連絡を受け付けました。\n当日は受付で「マイチケット」の画面をお見せください。');
+      $('lostText').value = ''; $('lostAgree').checked = false;
+      await loadMine();
+    } else {
+      showMsg('msgLost', false, r.error || '送信できませんでした。');
+      updateLostButton();
+    }
+  });
+
+  // 起動
+  (async () => {
+    renderCountdown();
+    setupPlaces();
+    setupChips('ageChips', 'age', AGES);
+    setupChips('prevChips', 'prev', PREVS);
+    setupChips('srcChips', 'src', SOURCES);
+    setupSeat();
+    setupPhoto();
+    document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    try {
+      const n = localStorage.getItem('seiriban_name'); if (n) $('name').value = n;
+      // 前回の背景画像があれば、ログインと同時に読み込み始める
+      const cachedBg = localStorage.getItem('seiriban_bg');
+      if (cachedBg) bgReady = preload(cachedBg, 6000).then(ok => { if (ok) setBg(cachedBg); });
+    } catch (e) {}
+
+    try {
+      await liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true });
+    } catch (e) {
+      hideSplash();
+      $('loading').textContent = '読み込みに失敗しました。LINEアプリから開き直してください。\n（' + ((e && e.code) ? e.code + '：' : '') + ((e && e.message) ? e.message : String(e)) + '）';
+      $('loading').style.whiteSpace = 'pre-wrap';
+      return;
+    }
+
+    // 登録済みの番号と背景画像がそろってから、画面を見せる（最大6秒待つ）
+    await loadMine();
+    await Promise.race([bgReady, new Promise(r => setTimeout(r, 6000))]);
+    $('loading').style.display = 'none';
+    const params = new URLSearchParams(location.search);
+    const page = params.get('page');
+    const preNo = (params.get('no') || '').replace(/\D/g, '').slice(0, 4);  // QRに番号が入っている場合
+    if (preNo && !myTickets.some(t => t.no === Number(preNo))) {
+      $('ticketNo').value = preNo;
+      switchTab('ticket');
+    } else if (['ticket', 'mine', 'lost'].includes(page)) switchTab(page);
+    else switchTab(myTickets.length > 0 ? 'mine' : 'ticket');
+    requestAnimationFrame(hideSplash);
+  })();
+</script>
+</body>
+</html>
