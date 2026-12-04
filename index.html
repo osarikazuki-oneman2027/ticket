@@ -398,6 +398,11 @@
         </div>
 
         <div class="field">
+          <label>性別</label>
+          <div class="chips" id="genderChips"></div>
+        </div>
+
+        <div class="field">
           <label for="pref">お住まいの都道府県</label>
           <select id="pref"><option value="">選ばない</option></select>
         </div>
@@ -477,15 +482,15 @@
 
     <div class="talk talk-only" id="talkCard" hidden>
       <h4>困ったときは</h4>
-      <p>登録や優先席のこと、チケットの紛失など、公式LINEのトークでスタッフがお答えします。</p>
-      <button type="button" class="btn outline" id="friendBtn" style="height:50px;font-size:15px;">公式LINEを友だち追加する（最新情報が届きます）</button>
+      <p>登録や優先席のこと、チケットの紛失など、公式LINEのトークでスタッフがお答えします。<br><b style="color:#111;">ご連絡から3日以内にはお返事いたします。</b></p>
+      <button type="button" class="btn outline" id="friendBtn" style="height:50px;font-size:15px;">公式LINEを友だち追加する</button>
       <button type="button" class="btn line" id="talkBtn">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.9-3.5 8.1-6C21.3 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg>
         トークで相談する
       </button>
     </div>
 
-    <p class="ver">ver.15</p>
+    <p class="ver">ver.16</p>
   </main>
 
   <!-- 優先席の申込シート（マイチケットから） -->
@@ -552,10 +557,11 @@
   };
 
   const AGES = ['10代', '20代', '30代', '40代', '50代', '60代', '70代以上'];
+  const GENDERS = ['男性', '女性', 'その他', '回答しない'];
   const PREVS = ['はい', 'いいえ'];
   const SOURCES = ['長利和季本人から', '家族・友人・知人から', 'サポートメンバー・共演者から', 'ライブ・イベントで見て',
     '長利和季のスタジオで', 'Instagram', 'X（旧Twitter）', 'TikTok', 'YouTube', 'ラジオ・新聞・テレビ', 'チラシ・ポスター', 'その他'];
-  const picked = { age: '', prev: '', src: '' };  // アンケートで選んだもの（もう一度押すと外れる）
+  const picked = { age: '', gender: '', prev: '', src: '' };  // アンケートで選んだもの（もう一度押すと外れる）
   let photoData = '';        // 送る写真（縮小済み）
   let photoRequired = true;  // 「設定」シートで変えられる
   let seatOpen = true;       // 「設定」シートの「優先席の受付」
@@ -950,7 +956,7 @@
     btn.disabled = true; btn.textContent = photoData ? '写真を送っています…' : '登録中…';
     const r = await api('submitTicket', {
       ticket: no, name: name, age: picked.age, pref: $('pref').value, city: $('city').value, photo: photoData,
-      prev: picked.prev, src: picked.src,
+      prev: picked.prev, src: picked.src, gender: picked.gender,
       seat: $('seatCheck').checked, companion: $('companion').value.trim()
     });
     btn.disabled = false; btn.textContent = '登録する';
@@ -997,6 +1003,7 @@
     renderCountdown();
     setupPlaces();
     setupChips('ageChips', 'age', AGES);
+    setupChips('genderChips', 'gender', GENDERS);
     setupChips('prevChips', 'prev', PREVS);
     setupChips('srcChips', 'src', SOURCES);
     setupSeat();
